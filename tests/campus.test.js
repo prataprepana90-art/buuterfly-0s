@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const box={addEventListener(){}};
+const env=vm.createContext({document:{querySelector:()=>box,documentElement:{dataset:{}}},clearTimeout:()=>{},setTimeout:()=>{},window:{},fetch:async()=>({ok:true,json:async()=>({user:null})})});
+const run=x=>vm.runInContext(x,env);
+for(const name of ['my-feature','learning','campus','app'])run(fs.readFileSync(new URL('../public/'+name+'.js',import.meta.url),'utf8'));
+test('Study, calendar and syllabus render from the same state',()=>{
+ run("user={name:'Test',username:'student'};state={profile:{name:'Test'},tasks:[],events:[]};render()");
+ assert.match(box.innerHTML,/Daily study/);
+ assert.equal(run("Object.values(campus.catalog).reduce((n,v)=>n+v[2].length,0)"),105);
+ assert.equal(run("campus.events.length"),15);
+ assert.equal(run("campus.exam('2027-01-13')"),true);
+ assert.equal(run("campus.exam('2027-01-14')"),false);
+ assert.equal(run("campus.exam('2027-07-10')"),true);
+ run("page='syllabus';render()");assert.match(box.innerHTML,/Full PDF/);
+ run("page='calendar';calMonth=new Date(2027,0,1);calDate='2027-01-11';render()");
+ assert.equal((box.innerHTML.match(/day examday/g)||[]).length,16);
+ run("campus.credit()");assert.equal(run('Object.values(state.study.days)[0].minutes'),25);
+ assert.match(run("campus.reviews()"),/0h 25m/);
+ assert.equal(run("campus.plan('2027-02-08')[0][0]"),'Professional Communication');
+ assert.equal(run("campus.plan('2027-07-19')[0][0]"),'Probability and Statistics for Computer Science');
+});
